@@ -20,6 +20,7 @@ import dev.shadowsoffire.placebo.json.RandomAttributeModifier;
 import dev.shadowsoffire.placebo.reload.DynamicHolder;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.monster.Creeper;
@@ -71,8 +72,11 @@ public interface WaveModifier extends CodecProvider<WaveModifier> {
 
         @Override
         public void apply(LivingEntity entity) {
-            int duration = entity instanceof Creeper ? 6000 : Integer.MAX_VALUE;
-            entity.addEffect(effect.createDeterministic(duration));
+            int duration = entity instanceof Creeper ? 6000 : -1;
+            RandomSource random = entity.getRandom();
+            if (random.nextDouble() < effect.chance()) {
+                entity.addEffect(effect.create(random, duration));
+            }
         }
 
         @Override

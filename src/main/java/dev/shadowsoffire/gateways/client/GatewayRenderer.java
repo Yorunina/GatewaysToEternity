@@ -57,20 +57,17 @@ public class GatewayRenderer extends EntityRenderer<GatewayEntity> {
             float time = gate.getTicksActive() + partialTicks;
             float maxTime = gate.getSetupTime();
             if (time <= maxTime) scale = Mth.lerp(time / maxTime, gate.getClientScale(), baseScale);
-        }
-        else {
+        } else {
             float time = gate.getTicksActive() + partialTicks;
             int magic = 10;
             if (time < magic) {
                 matrix.scale(Mth.lerp(time / magic, 1, 1.33F), 1, 1);
                 matrix.scale(1, Mth.lerp(time / magic, 1, 1.33F), 1);
-            }
-            else if (time < 2 * magic) {
+            } else if (time < 2 * magic) {
                 time -= magic;
                 matrix.scale(Mth.lerp(time / magic, 1.33F, 1F), 1, 1);
                 matrix.scale(1, Mth.lerp(time / magic, 1.33F, 1F), 1);
-            }
-            else {
+            } else {
                 float progress = (gate.getTicksActive() + partialTicks - 20) % 80 / 80F;
                 scale += (float) Math.sin(2 * Math.PI * progress) * baseScale / 6F;
                 gate.setClientScale(scale);

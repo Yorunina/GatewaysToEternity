@@ -6,6 +6,7 @@ import java.util.List;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 
+import dev.shadowsoffire.gateways.Gateways;
 import dev.shadowsoffire.gateways.client.EndlessGateClient;
 import dev.shadowsoffire.gateways.entity.EndlessGatewayEntity;
 import dev.shadowsoffire.gateways.entity.GatewayEntity;
@@ -20,6 +21,7 @@ import dev.shadowsoffire.gateways.gate.Wave;
 import dev.shadowsoffire.placebo.codec.PlaceboCodecs;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.TextColor;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
@@ -41,7 +43,7 @@ public record EndlessGateway(Size size, TextColor color, Wave baseWave, List<End
 
     @Override
     public GatewayEntity createEntity(Level level, Player summoner) {
-        return new EndlessGatewayEntity(level, summoner, GatewayRegistry.INSTANCE.holder(this));
+        return new EndlessGatewayEntity(level, summoner, this);
     }
 
     @Override
@@ -52,6 +54,11 @@ public record EndlessGateway(Size size, TextColor color, Wave baseWave, List<End
     @Override
     public void renderBossBar(GatewayEntity gate, Object gfx, int x, int y, boolean isInWorld) {
         EndlessGateClient.renderBossBar(gate, gfx, x, y, isInWorld);
+    }
+
+    @Override
+    public ResourceLocation getGatewayId() {
+        return new ResourceLocation(Gateways.MODID, "endless_gateway");
     }
 
     @Override

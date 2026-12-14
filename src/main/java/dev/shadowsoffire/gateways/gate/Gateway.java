@@ -1,5 +1,6 @@
 package dev.shadowsoffire.gateways.gate;
 
+import java.util.Arrays;
 import java.util.List;
 
 import com.mojang.serialization.Codec;
@@ -13,6 +14,7 @@ import dev.shadowsoffire.placebo.color.GradientColor;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.TextColor;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.TooltipFlag;
@@ -54,7 +56,7 @@ public interface Gateway extends CodecProvider<Gateway> {
 
     /**
      * Creates a {@link GatewayEntity} for this Gateway.
-     * 
+     *
      * @param level    The level in which to place the new entity.
      * @param summoner The summoning player.
      * @return The fresh entity.
@@ -65,7 +67,7 @@ public interface Gateway extends CodecProvider<Gateway> {
      * Appends tooltip lines to a {@link GatePearlItem} which targets this Gateway.
      * <p>
      * The implementation of this method must be bounced to a client-only class if it access client code.
-     * 
+     *
      * @param level    The client level.
      * @param tooltips The current list of tooltips.
      * @param flag     The tooltip flag used to collect tooltips.
@@ -74,7 +76,7 @@ public interface Gateway extends CodecProvider<Gateway> {
 
     /**
      * Renders the boss bar and other relevant text information on a {@link GatewayEntity}.
-     * 
+     *
      * @param gate      The gateway entity.
      * @param gfx       A {@link GuiGraphics} used to draw text information and other graphics.
      * @param x         The x coordinate to render at.
@@ -82,6 +84,8 @@ public interface Gateway extends CodecProvider<Gateway> {
      * @param isInWorld If the boss bar is being drawn in-world (atop the gateway) or on-screen (as a normal boss bar).
      */
     void renderBossBar(GatewayEntity gate, Object gfx, int x, int y, boolean isInWorld);
+
+    ResourceLocation getGatewayId();
 
     /**
      * Returns the square of {@link GateRules#leashRange()}.
@@ -91,13 +95,16 @@ public interface Gateway extends CodecProvider<Gateway> {
         return leashRange * leashRange;
     }
 
+    public static Size findSizeByScale(float scale) {
+        return Arrays.stream(Size.values()).filter(s -> s.scale == scale).findFirst().orElse(null);
+    }
+
     public static enum Size {
         SMALL(1F, EntityDimensions.fixed(2F, 2F)),
         MEDIUM(2F, EntityDimensions.fixed(4F, 4F)),
         LARGE(2.5F, EntityDimensions.fixed(5.5F, 5.5F));
 
         public static final Codec<Size> CODEC = PlaceboCodecs.enumCodec(Size.class);
-
         private final float scale;
         private final EntityDimensions dims;
 
@@ -105,6 +112,7 @@ public interface Gateway extends CodecProvider<Gateway> {
             this.scale = scale;
             this.dims = dims;
         }
+
 
         public float getScale() {
             return this.scale;

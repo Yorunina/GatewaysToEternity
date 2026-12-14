@@ -10,36 +10,30 @@ import java.util.UUID;
 
 import javax.annotation.Nullable;
 
-import com.google.common.base.Preconditions;
 import com.mojang.authlib.GameProfile;
 
 import dev.shadowsoffire.gateways.GatewayObjects;
 import dev.shadowsoffire.gateways.Gateways;
 import dev.shadowsoffire.gateways.client.ParticleHandler;
 import dev.shadowsoffire.gateways.event.GateEvent;
-import dev.shadowsoffire.gateways.gate.GateRules;
-import dev.shadowsoffire.gateways.gate.Gateway;
-import dev.shadowsoffire.gateways.gate.GatewayRegistry;
+import dev.shadowsoffire.gateways.gate.*;
 import dev.shadowsoffire.gateways.gate.SpawnAlgorithms.SpawnAlgorithm;
-import dev.shadowsoffire.gateways.gate.Wave;
 import dev.shadowsoffire.gateways.gate.normal.NormalGateway;
 import dev.shadowsoffire.gateways.net.ParticleMessage;
 import dev.shadowsoffire.placebo.network.PacketDistro;
-import dev.shadowsoffire.placebo.reload.DynamicHolder;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.Tag;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
+import net.minecraft.network.chat.TextColor;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerBossEvent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -77,7 +71,7 @@ public abstract class GatewayEntity extends Entity implements IEntityAdditionalS
     protected final Set<UUID> unresolvedWaveEntities = new HashSet<>();
 
     protected UUID summonerId;
-    protected DynamicHolder<? extends Gateway> gate;
+    protected Gateway gate;
     protected float clientScale = 0F;
     protected Queue<ItemStack> undroppedItems = new ArrayDeque<>();
     protected FailureReason failureReason;
@@ -85,11 +79,11 @@ public abstract class GatewayEntity extends Entity implements IEntityAdditionalS
     @Nullable
     protected ServerBossEvent bossEvent;
 
-    public GatewayEntity(EntityType<? extends GatewayEntity> type, Level level, Player placer, DynamicHolder<? extends Gateway> gate) {
+    public GatewayEntity(EntityType<? extends GatewayEntity> type, Level level, Player placer, Gateway gate) {
         super(type, level);
         this.summonerId = placer.getUUID();
         this.gate = gate;
-        this.setCustomName(Component.translatable(gate.getId().toString().replace(':', '.')).withStyle(Style.EMPTY.withColor(gate.get().color())));
+        this.setCustomName(Component.translatable(gate.getGatewayId().toString().replace(':', '.')).withStyle(Style.EMPTY.withColor(gate.color())));
         this.bossEvent = this.createBossEvent();
         this.refreshDimensions();
     }
@@ -133,14 +127,13 @@ public abstract class GatewayEntity extends Entity implements IEntityAdditionalS
 
     @Override
     public void tick() {
-        if (!this.gate.isBound()) {
-            this.remove(RemovalReason.DISCARDED);
-            return;
-        }
-
         super.tick();
 
         if (!this.level().isClientSide) {
+            if (this.gate == null) {
+                this.remove(RemovalReason.DISCARDED);
+                return;
+            }
             if (!this.unresolvedWaveEntities.isEmpty()) {
                 for (UUID id : this.unresolvedWaveEntities) {
                     Entity e = ((ServerLevel) this.level()).getEntity(id);
@@ -200,22 +193,18 @@ public abstract class GatewayEntity extends Entity implements IEntityAdditionalS
                     this.entityData.set(TICKS_ACTIVE, 0);
                     this.entityData.set(WAVE, this.getWave() + 1);
                 }
-            }
-            else {
+            } else {
                 if (this.canStartNextWave()) {
                     this.startNextWave();
                     this.entityData.set(WAVE_ACTIVE, true);
                     this.entityData.set(TICKS_ACTIVE, 0);
                     this.entityData.set(ENEMIES, this.currentWaveEntities.size());
                     MinecraftForge.EVENT_BUS.post(new GateEvent.WaveStarted(this));
-                    return;
-                }
-                else if (this.isCompleted()) {
+                } else if (this.isCompleted()) {
                     completeGateway();
                 }
             }
-        }
-        else {
+        } else {
             if (this.tickCount % 30 == 0) {
                 ParticleHandler.spawnIdleParticles(this);
             }
@@ -224,7 +213,7 @@ public abstract class GatewayEntity extends Entity implements IEntityAdditionalS
 
     @Override
     public EntityDimensions getDimensions(Pose pPose) {
-        return this.gate.get().size().getDims();
+        return this.gate.size().getDims();
     }
 
     /**
@@ -287,8 +276,7 @@ public abstract class GatewayEntity extends Entity implements IEntityAdditionalS
             if (this.getGateway().rules().removeOnFailure()) {
                 spawnLightningOn(e, true);
                 e.remove(RemovalReason.DISCARDED);
-            }
-            else if (e instanceof Mob mob) {
+            } else if (e instanceof Mob mob) {
                 mob.persistenceRequired = false;
             }
         });
@@ -307,58 +295,12 @@ public abstract class GatewayEntity extends Entity implements IEntityAdditionalS
 
     @Override
     protected void addAdditionalSaveData(CompoundTag tag) {
-        tag.putInt("wave", this.getWave());
-        tag.putString("gate", this.gate.getId().toString());
-        long[] ids = new long[this.currentWaveEntities.size() * 2];
-        int idx = 0;
-        for (LivingEntity e : this.currentWaveEntities) {
-            UUID id = e.getUUID();
-            ids[idx++] = id.getMostSignificantBits();
-            ids[idx++] = id.getLeastSignificantBits();
-        }
-        tag.putLongArray("wave_entities", ids);
-        tag.putBoolean("active", this.isWaveActive());
-        tag.putInt("ticks_active", this.getTicksActive());
-        if (this.summonerId != null) tag.putUUID("summoner", this.summonerId);
-        ListTag stacks = new ListTag();
-        for (ItemStack s : this.undroppedItems) {
-            stacks.add(s.serializeNBT());
-        }
-        tag.put("queued_stacks", stacks);
+        this.remove(RemovalReason.DISCARDED);
     }
 
     @Override
     protected void readAdditionalSaveData(CompoundTag tag) {
-        if (tag.contains("wave")) this.entityData.set(WAVE, tag.getInt("wave"));
-        if (tag.contains("gate")) this.gate = GatewayRegistry.INSTANCE.holder(new ResourceLocation(tag.getString("gate")));
-
-        if (!this.gate.isBound()) {
-            Gateways.LOGGER.error("Invalid gateway at {} will be removed.", this.position());
-            this.remove(RemovalReason.DISCARDED);
-            return;
-        }
-
-        if (tag.contains("wave_entities")) {
-            this.currentWaveEntities.clear();
-            this.unresolvedWaveEntities.clear();
-            long[] entities = tag.getLongArray("wave_entities");
-            for (int i = 0; i < entities.length; i += 2) {
-                this.unresolvedWaveEntities.add(new UUID(entities[i], entities[i + 1]));
-            }
-        }
-
-        if (tag.contains("active")) this.entityData.set(WAVE_ACTIVE, tag.getBoolean("active"));
-        if (tag.contains("ticks_active")) this.entityData.set(TICKS_ACTIVE, tag.getInt("ticks_active"));
-        if (tag.contains("summoner")) this.summonerId = tag.getUUID("summoner");
-        if (tag.contains("queued_stacks")) {
-            this.undroppedItems.clear();
-            ListTag stacks = tag.getList("queued_stacks", Tag.TAG_COMPOUND);
-            for (Tag inbt : stacks) {
-                this.undroppedItems.add(ItemStack.of((CompoundTag) inbt));
-            }
-        }
-        this.bossEvent = this.createBossEvent();
-        this.refreshDimensions();
+        this.remove(RemovalReason.DISCARDED);
     }
 
     @Override
@@ -407,11 +349,11 @@ public abstract class GatewayEntity extends Entity implements IEntityAdditionalS
     }
 
     public Gateway getGateway() {
-        return this.gate.get();
+        return this.gate;
     }
 
     public boolean isValid() {
-        return this.gate.isBound();
+        return this.gate != null;
     }
 
     @Nullable
@@ -450,13 +392,15 @@ public abstract class GatewayEntity extends Entity implements IEntityAdditionalS
 
     @Override
     public void writeSpawnData(FriendlyByteBuf buf) {
-        buf.writeResourceLocation(this.gate.getId());
+        buf.writeFloat(this.gate.size().getScale());
+        buf.writeInt(this.gate.color().getValue());
     }
 
     @Override
     public void readSpawnData(FriendlyByteBuf buf) {
-        this.gate = GatewayRegistry.INSTANCE.holder(buf.readResourceLocation());
-        if (!this.gate.isBound()) throw new RuntimeException("Invalid gateway received on client!");
+        Gateway.Size size = Gateway.findSizeByScale(buf.readFloat());
+        TextColor color = TextColor.fromRgb(buf.readInt());
+        this.gate = new NormalGateway(size, color, List.of(), List.of(), List.of(), SpawnAlgorithms.OPEN_FIELD, GateRules.DEFAULT, BossEventSettings.DEFAULT);
         this.refreshDimensions();
     }
 
@@ -473,15 +417,6 @@ public abstract class GatewayEntity extends Entity implements IEntityAdditionalS
         return this.failureReason;
     }
 
-    /**
-     * Checks if the wave entity is outside the Gateway's {@linkplain NormalGateway#leashRange() leash range}.
-     * <p>
-     * If {@link NormalGateway#failOnOutOfBounds()} is enabled, being outside the leash range triggers {@link FailureReason#ENTITY_TOO_FAR}.<br>
-     * Otherwise, this causes the entity to be re-placed near the gateway using the current spawn algorithm.
-     * 
-     * @param entity The wave entity.
-     * @return If the entity is outside the leash range.
-     */
     public boolean isOutOfRange(Entity entity) {
         return entity.distanceToSqr(this) > this.getGateway().getLeashRangeSq();
     }
@@ -500,8 +435,7 @@ public abstract class GatewayEntity extends Entity implements IEntityAdditionalS
         if (this.unresolvedWaveEntities.contains(entity.getUUID())) {
             this.unresolvedWaveEntities.remove(entity.getUUID());
             this.unresolvedWaveEntities.add(outcome.getUUID());
-        }
-        else if (this.currentWaveEntities.contains(entity)) {
+        } else if (this.currentWaveEntities.contains(entity)) {
             this.currentWaveEntities.remove(entity);
             this.currentWaveEntities.add(outcome);
         }
@@ -515,7 +449,7 @@ public abstract class GatewayEntity extends Entity implements IEntityAdditionalS
     /**
      * Attempts to respawn an out-of-bounds wave entity using the current spawn algorithm.<br>
      * If the respawn attempt fails, the gate will fail with {@link FailureReason#ENTITY_TOO_FAR}.
-     * 
+     *
      * @param entity The out-of-bounds wave entity that needs to be respawned.
      * @return True if the respawn succeeded.
      */
@@ -543,7 +477,7 @@ public abstract class GatewayEntity extends Entity implements IEntityAdditionalS
 
     /**
      * Checks if the wave entity has left the current dimension. This triggers an automatic {@link FailureReason#ENTITY_LEFT_DIMENSION}.
-     * 
+     *
      * @param entity The wave entity.
      * @return True if the entity has changed dimensions.
      */

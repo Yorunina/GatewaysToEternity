@@ -27,7 +27,7 @@ public class EndlessGatewayEntity extends GatewayEntity {
     public static final EntityDataAccessor<Integer> MAX_WAVE_TIME = SynchedEntityData.defineId(EndlessGatewayEntity.class, EntityDataSerializers.INT);
     public static final EntityDataAccessor<Integer> SETUP_TIME = SynchedEntityData.defineId(EndlessGatewayEntity.class, EntityDataSerializers.INT);
 
-    public EndlessGatewayEntity(Level level, Player placer, DynamicHolder<EndlessGateway> gate) {
+    public EndlessGatewayEntity(Level level, Player placer, EndlessGateway gate) {
         super(GatewayObjects.ENDLESS_GATEWAY.get(), level, placer, gate);
     }
 

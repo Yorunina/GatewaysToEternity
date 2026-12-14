@@ -1,0 +1,1 @@
+dev.shadowsoffire.gateways.compat.plugin.Plugin
