@@ -47,6 +47,7 @@ public class GatewaysClient {
             });
         });
         MinecraftForge.EVENT_BUS.addListener(GatewaysClient::bossRenderPre);
+        MinecraftForge.EVENT_BUS.addListener(TrialDomain::drawDomains);
         MinecraftForge.EVENT_BUS.addListener(GatewaysClient::tooltip);
         MinecraftForge.EVENT_BUS.addListener(GatewaysClient::scroll);
         MinecraftForge.EVENT_BUS.addListener(GatewaysClient::scroll2);
@@ -97,7 +98,7 @@ public class GatewaysClient {
         tooltipTick = PlaceboClient.ticks;
     }
 
-    public static final ResourceLocation BARS = new ResourceLocation("textures/gui/bars.png");
+    public static final ResourceLocation BARS = new ResourceLocation(Gateways.MODID, "textures/gui/trial.png");
 
     public static void bossRenderPre(CustomizeGuiOverlayEvent.BossEventProgress event) {
         BossEvent boss = event.getBossEvent();
@@ -107,7 +108,7 @@ public class GatewaysClient {
             event.setCanceled(true);
             if (level.getEntity(Integer.valueOf(name.substring(10))) instanceof GatewayEntity gate && gate.isValid()) {
                 gate.getGateway().renderBossBar(gate, event.getGuiGraphics(), event.getX(), event.getY(), false);
-                event.setIncrement(event.getIncrement() * 2);
+                event.setIncrement(Math.max(46, event.getIncrement() * 2));
             }
         }
     }

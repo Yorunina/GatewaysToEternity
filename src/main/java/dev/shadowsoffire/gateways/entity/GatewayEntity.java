@@ -18,6 +18,7 @@ import dev.shadowsoffire.gateways.client.ParticleHandler;
 import dev.shadowsoffire.gateways.event.GateEvent;
 import dev.shadowsoffire.gateways.gate.*;
 import dev.shadowsoffire.gateways.gate.SpawnAlgorithms.SpawnAlgorithm;
+import dev.shadowsoffire.gateways.gate.endless.EndlessGateway;
 import dev.shadowsoffire.gateways.gate.normal.NormalGateway;
 import dev.shadowsoffire.gateways.net.ParticleMessage;
 import dev.shadowsoffire.placebo.network.PacketDistro;
@@ -213,7 +214,7 @@ public abstract class GatewayEntity extends Entity implements IEntityAdditionalS
 
     @Override
     public EntityDimensions getDimensions(Pose pPose) {
-        return this.gate.size().getDims();
+        return this.gate == null ? super.getDimensions(pPose) : this.gate.size().getDims();
     }
 
     /**
@@ -394,13 +395,25 @@ public abstract class GatewayEntity extends Entity implements IEntityAdditionalS
     public void writeSpawnData(FriendlyByteBuf buf) {
         buf.writeFloat(this.gate.size().getScale());
         buf.writeInt(this.gate.color().getValue());
+        buf.writeJsonWithCodec(BossEventSettings.CODEC, this.gate.bossSettings());
+        if (this.gate instanceof EndlessGateway endless) {
+            buf.writeVarInt(endless.baseWave().maxWaveTime());
+            buf.writeVarInt(endless.baseWave().setupTime());
+        }
     }
 
     @Override
     public void readSpawnData(FriendlyByteBuf buf) {
         Gateway.Size size = Gateway.findSizeByScale(buf.readFloat());
         TextColor color = TextColor.fromRgb(buf.readInt());
-        this.gate = new NormalGateway(size, color, List.of(), List.of(), List.of(), SpawnAlgorithms.OPEN_FIELD, GateRules.DEFAULT, BossEventSettings.DEFAULT);
+        boolean hasSettings = buf.isReadable();
+        BossEventSettings settings = hasSettings ? buf.readJsonWithCodec(BossEventSettings.CODEC) : BossEventSettings.DEFAULT;
+        if (this instanceof EndlessGatewayEntity) {
+            Wave wave = new Wave(List.of(), List.of(), List.of(), hasSettings ? buf.readVarInt() : 0, hasSettings ? buf.readVarInt() : 0);
+            this.gate = new EndlessGateway(size, color, wave, List.of(), List.of(), SpawnAlgorithms.OPEN_FIELD, GateRules.DEFAULT, settings);
+        } else {
+            this.gate = new NormalGateway(size, color, List.of(), List.of(), List.of(), SpawnAlgorithms.OPEN_FIELD, GateRules.DEFAULT, settings);
+        }
         this.refreshDimensions();
     }
 

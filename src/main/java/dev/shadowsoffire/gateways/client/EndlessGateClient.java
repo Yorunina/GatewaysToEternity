@@ -2,11 +2,8 @@ package dev.shadowsoffire.gateways.client;
 
 import java.util.List;
 
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.PoseStack;
 
 import dev.shadowsoffire.attributeslib.api.AttributeHelper;
-import dev.shadowsoffire.gateways.entity.EndlessGatewayEntity;
 import dev.shadowsoffire.gateways.entity.GatewayEntity;
 import dev.shadowsoffire.gateways.gate.Failure;
 import dev.shadowsoffire.gateways.gate.Reward;
@@ -15,19 +12,14 @@ import dev.shadowsoffire.gateways.gate.WaveEntity;
 import dev.shadowsoffire.gateways.gate.WaveModifier;
 import dev.shadowsoffire.gateways.gate.endless.EndlessGateway;
 import dev.shadowsoffire.gateways.gate.endless.EndlessModifier;
-import dev.shadowsoffire.gateways.gate.normal.NormalGateway;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.util.StringUtil;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
 
@@ -169,93 +161,6 @@ public class EndlessGateClient {
     }
 
     public static void renderBossBar(GatewayEntity gateEntity, Object guiGfx, int x, int y, boolean isInWorld) {
-        EndlessGatewayEntity gate = (EndlessGatewayEntity) gateEntity;
-        GuiGraphics gfx = (GuiGraphics) guiGfx;
-        PoseStack pose = gfx.pose();
-        int color = gate.getGateway().color().getValue();
-        int r = color >> 16 & 255, g = color >> 8 & 255, b = color & 255;
-        RenderSystem.setShaderColor(r / 255F, g / 255F, b / 255F, 1.0F);
-
-        int wave = gate.getWave() + 1;
-        int enemies = gate.getActiveEnemies();
-        int maxEnemies = gate.getMaxEnemies();
-        int modifiers = gate.getModifiersApplied();
-        int lineHeight = Minecraft.getInstance().font.lineHeight;
-
-        int yBar1 = y + 6 + lineHeight;
-        int yBar2 = yBar1 + 10 + lineHeight;
-        int textY = y - lineHeight;
-
-        pose.pushPose();
-        pose.translate(0, 0, 0.01);
-        gfx.blit(BARS, x, yBar1, 0, 6 * 5 * 2, 182, 5, 256, 256);
-        gfx.blit(BARS, x, yBar2, 0, 6 * 5 * 2, 182, 5, 256, 256);
-        pose.popPose();
-
-        int barWidth = 183;
-
-        float maxTime = gate.getMaxWaveTime();
-        if (gate.isWaveActive()) {
-            barWidth = (int) (183.0F * enemies / maxEnemies);
-            if (barWidth > 0) {
-                gfx.blit(BARS, x, yBar1, 0, 6 * 5 * 2 + 5, barWidth, 5, 256, 256);
-            }
-
-            barWidth = (int) ((maxTime - gate.getTicksActive()) / maxTime * 183.0F);
-            if (barWidth > 0) {
-                gfx.blit(BARS, x, yBar2, 0, 6 * 5 * 2 + 5, barWidth, 5, 256, 256);
-            }
-        }
-        else {
-            maxTime = gate.getSetupTime();
-            barWidth = (int) (gate.getTicksActive() / maxTime * 183.0F);
-            if (barWidth > 0) {
-                gfx.blit(BARS, x, yBar1, 0, 6 * 5 * 2 + 5, barWidth, 5, 256, 256);
-                gfx.blit(BARS, x, yBar2, 0, 6 * 5 * 2 + 5, barWidth, 5, 256, 256);
-            }
-        }
-
-        RenderSystem.setShaderColor(1, 1, 1, 1);
-        Font font = Minecraft.getInstance().font;
-
-        Component component = Component.literal(gate.getCustomName().getString()).withStyle(ChatFormatting.GOLD, ChatFormatting.UNDERLINE);
-        int strWidth = font.width(component);
-        int textX = x + 182 / 2 - strWidth / 2;
-        if (isInWorld) {
-            GatewaysClient.drawReversedDropShadow(gfx, font, component, textX, textY);
-        }
-        else {
-            gfx.drawString(font, component, textX, textY, 16777215, true);
-        }
-
-        int time = (int) maxTime - gate.getTicksActive();
-        String str = I18n.get("boss.gateways.endless.top", wave, '\u221E', StringUtil.formatTickDuration(time));
-        String str2 = I18n.get("boss.gateways.endless.bot", enemies, maxEnemies, modifiers);
-        if (!gate.isWaveActive()) {
-            str = I18n.get("boss.gateways.starting", wave, StringUtil.formatTickDuration(time));
-            str2 = I18n.get("boss.gateways.endless.incoming", maxEnemies);
-        }
-        component = Component.literal(str).withStyle(ChatFormatting.GREEN);
-        strWidth = font.width(component);
-        textX = x + 182 / 2 - strWidth / 2;
-        textY = yBar1 - lineHeight;
-        if (isInWorld) {
-            GatewaysClient.drawReversedDropShadow(gfx, font, component, textX, textY);
-        }
-        else {
-            gfx.drawString(font, component, textX, textY, 16777215, true);
-        }
-
-        component = Component.literal(str2).withStyle(ChatFormatting.GREEN);
-        strWidth = font.width(component);
-        textX = x + 182 / 2 - strWidth / 2;
-        textY = yBar2 - lineHeight;
-        if (isInWorld) {
-            GatewaysClient.drawReversedDropShadow(gfx, font, component, textX, textY);
-        }
-        else {
-            gfx.drawString(font, component, textX, textY, 16777215, true);
-        }
+        TrialHud.draw(gateEntity, (GuiGraphics) guiGfx, x, y, isInWorld);
     }
-
 }

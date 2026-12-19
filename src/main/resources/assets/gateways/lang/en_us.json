@@ -1,5 +1,7 @@
 {
 	"entity.gateways.gateway" : "Gateway to Eternity",
+	"gateways.normal_gateway": "Gateway",
+	"gateways.endless_gateway": "Endless Gateway",
 	"item.gateways.gate_pearl": "Gate Pearl",
 	"gateways.gate_pearl": "Gate Pearl - %s",
 	"itemGroup.gateways": "Gateways to Eternity",
@@ -45,7 +47,7 @@
 	"boss.gateways.wave": "Wave: %d/%d | Time: %s | Enemies: %d",
 	"boss.gateways.done": "Gate Completed!",
 	"boss.gateways.starting": "Wave %d starting in %s",
-	"boss.gateways.endless.top": "Wave: %d/%d | Time Remaining: %d",
+	"boss.gateways.endless.top": "%d/%s  ·  %s",
     "boss.gateways.endless.bot": "Enemies: %d/%d | Modifiers Active: %d",
 	"boss.gateways.endless.incoming": "Enemies Incoming: %d",
 

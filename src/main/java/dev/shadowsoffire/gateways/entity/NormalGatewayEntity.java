@@ -93,6 +93,7 @@ public class NormalGatewayEntity extends GatewayEntity {
         CompoundTag waveNbt = new CompoundTag();
         waveNbt.put("waves", waveListNbt);
         buf.writeNbt(waveNbt);
+        buf.writeJsonWithCodec(BossEventSettings.CODEC, gateway.bossSettings());
     }
 
     @Override
@@ -114,7 +115,8 @@ public class NormalGatewayEntity extends GatewayEntity {
             List<WaveEntity> waveEntities = List.of(new WaveEntity.StandardWaveEntity(EntityType.ZOMBIE, Optional.of(""), Optional.of(new CompoundTag()), List.of(), true, maxEnemies));
             return new Wave(waveEntities, List.of(), List.of(), maxWaveTime, setupTime);
         }).toList();
-        this.gate = new NormalGateway(size, color, waves, List.of(), List.of(), SpawnAlgorithms.OPEN_FIELD, GateRules.DEFAULT, BossEventSettings.DEFAULT);
+        BossEventSettings settings = buf.isReadable() ? buf.readJsonWithCodec(BossEventSettings.CODEC) : BossEventSettings.DEFAULT;
+        this.gate = new NormalGateway(size, color, waves, List.of(), List.of(), SpawnAlgorithms.OPEN_FIELD, GateRules.DEFAULT, settings);
         this.refreshDimensions();
     }
 

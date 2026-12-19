@@ -12,7 +12,7 @@ public class ParticleHandler {
 
     public static void handle(ParticleMessage msg) {
         double x = msg.x, y = msg.y, z = msg.z;
-        int color = msg.color;
+        int color = TrialPalette.accent(msg.color);
         ParticleMessage.Type type = msg.type;
         Entity src = Minecraft.getInstance().level.getEntity(msg.gateId);
         if (src == null) return;
@@ -49,7 +49,7 @@ public class ParticleHandler {
 
         Level level = gate.level();
         RandomSource rand = level.random;
-        int color = gate.getGateway().color().getValue();
+        int color = TrialPalette.accent(gate.getGateway().color().getValue());
         GatewayParticleData data = new GatewayParticleData(color >> 16 & 255, color >> 8 & 255, color & 255);
 
         double x = gate.getX();

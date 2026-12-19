@@ -2,12 +2,9 @@ package dev.shadowsoffire.gateways.client;
 
 import java.util.List;
 
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.PoseStack;
 
 import dev.shadowsoffire.attributeslib.api.AttributeHelper;
 import dev.shadowsoffire.gateways.entity.GatewayEntity;
-import dev.shadowsoffire.gateways.entity.NormalGatewayEntity;
 import dev.shadowsoffire.gateways.gate.Failure;
 import dev.shadowsoffire.gateways.gate.Reward;
 import dev.shadowsoffire.gateways.gate.Wave;
@@ -15,17 +12,13 @@ import dev.shadowsoffire.gateways.gate.WaveEntity;
 import dev.shadowsoffire.gateways.gate.WaveModifier;
 import dev.shadowsoffire.gateways.gate.normal.NormalGateway;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.util.StringUtil;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
 
@@ -129,75 +122,6 @@ public class NormalGateClient {
     }
 
     public static void renderBossBar(GatewayEntity gateEntity, Object guiGfx, int x, int y, boolean isInWorld) {
-        NormalGatewayEntity gate = (NormalGatewayEntity) gateEntity;
-        GuiGraphics gfx = (GuiGraphics) guiGfx;
-        PoseStack pose = gfx.pose();
-        int color = gate.getGateway().color().getValue();
-        int r = color >> 16 & 255, g = color >> 8 & 255, b = color & 255;
-        RenderSystem.setShaderColor(r / 255F, g / 255F, b / 255F, 1.0F);
-
-        int wave = gate.getWave() + 1;
-        int maxWave = gate.getGateway().getNumWaves();
-        int enemies = gate.getActiveEnemies();
-        int maxEnemies = gate.getCurrentWave().entities().stream().mapToInt(WaveEntity::getCount).sum();
-        int y2 = y + 10 + Minecraft.getInstance().font.lineHeight;
-
-        pose.pushPose();
-        pose.translate(0, 0, 0.01);
-        gfx.blit(BARS, x, y, 0, 6 * 5 * 2, 182, 5, 256, 256);
-        gfx.blit(BARS, x, y2, 0, 6 * 5 * 2, 182, 5, 256, 256);
-        pose.popPose();
-
-        float waveProgress = 1F / maxWave;
-        float progress = waveProgress * (maxWave - wave + 1);
-        if (gate.isWaveActive()) progress -= waveProgress * ((float) (maxEnemies - enemies) / maxEnemies);
-
-        int i = (int) (progress * 183.0F);
-        if (i > 0) gfx.blit(BARS, x, y, 0, 6 * 5 * 2 + 5, i, 5, 256, 256);
-
-        float maxTime = gate.getMaxWaveTime();
-        if (gate.isWaveActive()) {
-            i = (int) ((maxTime - gate.getTicksActive()) / maxTime * 183.0F);
-            if (i > 0) gfx.blit(BARS, x, y2, 0, 6 * 5 * 2 + 5, i, 5, 256, 256);
-        }
-        else {
-            maxTime = gate.getSetupTime();
-            i = (int) (gate.getTicksActive() / maxTime * 183.0F);
-            if (i > 0) gfx.blit(BARS, x, y2, 0, 6 * 5 * 2 + 5, i, 5, 256, 256);
-        }
-
-        RenderSystem.setShaderColor(1, 1, 1, 1);
-        Font font = Minecraft.getInstance().font;
-
-        Component component = Component.literal(gate.getCustomName().getString()).withStyle(ChatFormatting.GOLD);
-        int strWidth = font.width(component);
-        int textX = x + 182 / 2 - strWidth / 2;
-        int textY = y - 9;
-        if (isInWorld) {
-            GatewaysClient.drawReversedDropShadow(gfx, font, component, textX, textY);
-        }
-        else {
-            gfx.drawString(font, component, textX, textY, 16777215, true);
-        }
-        textY = y2 - 9;
-
-        int time = (int) maxTime - gate.getTicksActive();
-        String str = I18n.get("boss.gateways.wave", wave, maxWave, StringUtil.formatTickDuration(time), enemies);
-        if (!gate.isWaveActive()) {
-            if (gate.isLastWave()) {
-                str = I18n.get("boss.gateways.done");
-            }
-            else str = I18n.get("boss.gateways.starting", wave, StringUtil.formatTickDuration(time));
-        }
-        component = Component.literal(str).withStyle(ChatFormatting.GREEN);
-        strWidth = font.width(component);
-        textX = x + 182 / 2 - strWidth / 2;
-        if (isInWorld) {
-            GatewaysClient.drawReversedDropShadow(gfx, font, component, textX, textY);
-        }
-        else {
-            gfx.drawString(font, component, textX, textY, 16777215, true);
-        }
+        TrialHud.draw(gateEntity, (GuiGraphics) guiGfx, x, y, isInWorld);
     }
-
 }
