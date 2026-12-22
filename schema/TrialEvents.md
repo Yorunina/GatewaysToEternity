@@ -2,6 +2,8 @@
 
 [回声试炼](examples/echo_trial.js) 是可运行的服务端示例，不随模组自动启用。将它单独放进测试实例 `kubejs/server_scripts/`，安装匹配的模组后完整重启。在空旷场地手持紫水晶碎片对空气右键，门会在世界坐标 Z 正方向 8 格处生成。两波各两只尸壳。示例不消耗碎片，不发物品。移走示例后执行 `/reload`。
 
+新建普通试炼时，先看 [GatewayBuilder：定义波次与奖励](GatewayBuilder.md)。已有战斗定义则直接按下文接入。
+
 ## 接入已有战斗
 
 `gateway` 是现有 `GatewayNormal` 或 `GatewayEndless` 定义。事件负责决定何时开门；下面只描述这场试炼，不另建怪物表。

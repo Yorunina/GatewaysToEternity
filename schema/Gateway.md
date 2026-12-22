@@ -66,6 +66,8 @@ Note that it is almost guaranteed that an Endless Gateway fails at some point (u
 
 ## Opening a dynamic gateway from a server script
 
+For a fluent KubeJS API for normal gateways, see [GatewayBuilder](GatewayBuilder.md) and the [Blood Moon example](examples/blood_moon.js).
+
 For named trials, per-instance data and filtered server events, see [Trial events](TrialEvents.md) and the [runnable example](examples/echo_trial.js).
 
 Use the existing `GatewayNormal` or `GatewayEndless` definition, not a spawned entity:

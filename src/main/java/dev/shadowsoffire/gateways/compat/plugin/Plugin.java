@@ -18,6 +18,7 @@ public class Plugin extends KubeJSPlugin {
 
     @Override
     public void registerBindings(BindingsEvent event) {
+        event.add("GatewayBuilder", GatewayBuilder.class);
         event.add("GatewayManager", GatewayManager.class);
         event.add("GatewayNormal", NormalGateway.class);
         event.add("GatewayWaveModifier", WaveModifier.class);
