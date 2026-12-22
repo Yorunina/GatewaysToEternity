@@ -44,7 +44,7 @@ public class GatewayCommand {
                 c.getSource().sendFailure(Component.literal("Unknown Gateway"));
                 return -1;
             }
-            String result = GatewayManager.tryOpen(c.getSource().getLevel(), summoner, gate.get(), pos.x(), pos.y(), pos.z());
+            String result = GatewayManager.trial(type.toString()).tryOpen(c.getSource().getLevel(), summoner, gate.get(), pos.x(), pos.y(), pos.z());
             if (!result.equals("SUCCESS")) {
                 c.getSource().sendFailure(Component.literal("Gateway: " + result));
                 return -1;

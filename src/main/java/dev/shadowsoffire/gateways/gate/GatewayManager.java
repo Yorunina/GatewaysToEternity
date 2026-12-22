@@ -17,6 +17,10 @@ public final class GatewayManager {
 
     private GatewayManager() {}
 
+    public static GatewayTrial trial(String id) {
+        return new GatewayTrial(id);
+    }
+
     public static boolean isGatewayMob(Entity entity) {
         return entity != null && entity.getPersistentData().hasUUID("gateways.owner");
     }
@@ -26,6 +30,10 @@ public final class GatewayManager {
     }
 
     public static String tryOpen(Level level, Player player, Gateway gate, double x, double y, double z, String key, int cooldownTicks) {
+        return open(level, player, gate, x, y, z, key, cooldownTicks, null);
+    }
+
+    static String open(Level level, Player player, Gateway gate, double x, double y, double z, String key, int cooldownTicks, GatewayTrial trial) {
         if (!(level instanceof ServerLevel server) || !server.getServer().isSameThread()) return "INVALID_LEVEL";
         if (opening) return "ALREADY_ACTIVE";
         if (player == null || !player.isAlive() || player.level() != server) return "INVALID_PLAYER";
@@ -50,6 +58,7 @@ public final class GatewayManager {
         }
 
         GatewayEntity entity = gate.createEntity(level, player);
+        if (trial != null) trial.apply(entity);
         entity.setPos(x, y, z);
         String check = checkPosition(server, entity);
         if (!check.equals("SUCCESS")) return check;

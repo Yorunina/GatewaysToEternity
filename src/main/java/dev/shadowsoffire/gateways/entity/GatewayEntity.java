@@ -79,6 +79,8 @@ public abstract class GatewayEntity extends Entity implements IEntityAdditionalS
     protected FailureReason failureReason;
     private boolean ended;
     private boolean opened;
+    private String trialId;
+    private CompoundTag trialData = new CompoundTag();
     private final Set<Entity> wavePassengers = new HashSet<>();
 
     @Nullable
@@ -285,6 +287,30 @@ public abstract class GatewayEntity extends Entity implements IEntityAdditionalS
         this.opened = true;
         this.playSound(GatewayObjects.GATE_START.get(), 1, 1);
         MinecraftForge.EVENT_BUS.post(new GateEvent.Opened(this));
+    }
+
+    public void setTrial(String id, CompoundTag data) {
+        if (this.isAddedToWorld() || this.opened) throw new IllegalStateException("Trial already active");
+        this.trialId = id;
+        this.trialData = data;
+    }
+
+    public String getTrialId() {
+        return this.trialId == null ? this.gate.getGatewayId().toString() : this.trialId;
+    }
+
+    public CompoundTag getTrialData() {
+        return this.trialData;
+    }
+
+    public UUID getInitiatorId() {
+        return this.summonerId;
+    }
+
+    @Nullable
+    public Player getInitiator() {
+        Player player = this.summonerId == null ? null : this.level().getPlayerByUUID(this.summonerId);
+        return player instanceof FakePlayer ? null : player;
     }
 
     public Player summonerOrClosest() {

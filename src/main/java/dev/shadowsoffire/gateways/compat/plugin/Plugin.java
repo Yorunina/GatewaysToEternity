@@ -12,6 +12,11 @@ import dev.shadowsoffire.gateways.gate.normal.NormalGateway;
 public class Plugin extends KubeJSPlugin {
 
     @Override
+    public void registerEvents() {
+        GatewayEventJS.register();
+    }
+
+    @Override
     public void registerBindings(BindingsEvent event) {
         event.add("GatewayManager", GatewayManager.class);
         event.add("GatewayNormal", NormalGateway.class);

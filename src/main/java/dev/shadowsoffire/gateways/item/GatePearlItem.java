@@ -48,7 +48,7 @@ public class GatePearlItem extends Item implements ITabFiller {
         double baseY = pos.getY() + (shape.isEmpty() ? 0 : shape.max(Axis.Y));
         String result = "NO_SPACE";
         for (int i = 0; i <= 4 && result.equals("NO_SPACE"); i++) {
-            result = GatewayManager.tryOpen(world, ctx.getPlayer(), gate.get(), pos.getX() + 0.5, baseY + i, pos.getZ() + 0.5);
+            result = GatewayManager.trial(gate.getId().toString()).tryOpen(world, ctx.getPlayer(), gate.get(), pos.getX() + 0.5, baseY + i, pos.getZ() + 0.5);
         }
         if (!result.equals("SUCCESS")) {
             if (ctx.getPlayer() != null) ctx.getPlayer().sendSystemMessage(Component.translatable("error.gateways.no_space").withStyle(ChatFormatting.RED));
