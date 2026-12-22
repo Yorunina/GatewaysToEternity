@@ -16,6 +16,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.renderer.item.ItemProperties;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.BossEvent;
 import net.minecraft.world.item.ItemStack;
@@ -24,6 +25,7 @@ import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.CustomizeGuiOverlayEvent;
 import net.minecraftforge.client.event.EntityRenderersEvent.RegisterRenderers;
 import net.minecraftforge.client.event.InputEvent;
+import net.minecraftforge.client.event.RegisterClientReloadListenersEvent;
 import net.minecraftforge.client.event.RegisterColorHandlersEvent;
 import net.minecraftforge.client.event.RegisterParticleProvidersEvent;
 import net.minecraftforge.client.event.ScreenEvent;
@@ -51,6 +53,11 @@ public class GatewaysClient {
         MinecraftForge.EVENT_BUS.addListener(GatewaysClient::tooltip);
         MinecraftForge.EVENT_BUS.addListener(GatewaysClient::scroll);
         MinecraftForge.EVENT_BUS.addListener(GatewaysClient::scroll2);
+    }
+
+    @SubscribeEvent
+    public static void reloadListeners(RegisterClientReloadListenersEvent e) {
+        e.registerReloadListener((ResourceManagerReloadListener) manager -> TrialHud.clearTextures());
     }
 
     @SubscribeEvent

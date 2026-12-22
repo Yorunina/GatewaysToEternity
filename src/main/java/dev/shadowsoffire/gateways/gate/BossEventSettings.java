@@ -5,7 +5,11 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 
 import dev.shadowsoffire.placebo.codec.PlaceboCodecs;
 
-public record BossEventSettings(Mode mode, boolean fog, String domain, int radius, int tint) {
+public record BossEventSettings(Mode mode, boolean fog, String domain, int radius, int tint, String texture) {
+
+    public BossEventSettings(Mode mode, boolean fog, String domain, int radius, int tint) {
+        this(mode, fog, domain, radius, tint, "");
+    }
 
     public BossEventSettings(Mode mode, boolean fog) {
         this(mode, fog, "none", 32, -1);
@@ -19,7 +23,8 @@ public record BossEventSettings(Mode mode, boolean fog, String domain, int radiu
             PlaceboCodecs.nullableField(Codec.BOOL, "fog", true).forGetter(BossEventSettings::fog),
             Codec.STRING.optionalFieldOf("domain", "none").forGetter(BossEventSettings::domain),
             Codec.intRange(4, 64).optionalFieldOf("radius", 32).forGetter(BossEventSettings::radius),
-            Codec.INT.optionalFieldOf("tint", -1).forGetter(BossEventSettings::tint))
+            Codec.INT.optionalFieldOf("tint", -1).forGetter(BossEventSettings::tint),
+            Codec.STRING.optionalFieldOf("texture", "").forGetter(BossEventSettings::texture))
         .apply(inst, BossEventSettings::new));
 
     public boolean drawAsName() {
