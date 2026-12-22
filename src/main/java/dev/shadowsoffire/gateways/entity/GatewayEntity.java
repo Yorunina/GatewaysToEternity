@@ -35,6 +35,7 @@ import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.server.TickTask;
 import net.minecraft.server.level.ServerBossEvent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -76,6 +77,9 @@ public abstract class GatewayEntity extends Entity implements IEntityAdditionalS
     protected float clientScale = 0F;
     protected Queue<ItemStack> undroppedItems = new ArrayDeque<>();
     protected FailureReason failureReason;
+    private boolean ended;
+    private boolean opened;
+    private final Set<Entity> wavePassengers = new HashSet<>();
 
     @Nullable
     protected ServerBossEvent bossEvent;
@@ -131,7 +135,7 @@ public abstract class GatewayEntity extends Entity implements IEntityAdditionalS
         super.tick();
 
         if (!this.level().isClientSide) {
-            if (this.gate == null) {
+            if (this.gate == null || this.ended || (this.gate instanceof NormalGateway normal && normal.waves().isEmpty())) {
                 this.remove(RemovalReason.DISCARDED);
                 return;
             }
@@ -144,6 +148,10 @@ public abstract class GatewayEntity extends Entity implements IEntityAdditionalS
             }
 
             if (this.isWaveActive()) {
+                if (this.currentWaveEntities.stream().anyMatch(e -> e.getRemovalReason() == RemovalReason.UNLOADED_TO_CHUNK)) {
+                    this.discard();
+                    return;
+                }
                 int maxWaveTime = this.getMaxWaveTime();
                 if (this.getTicksActive() > maxWaveTime) {
                     this.onFailure(this.currentWaveEntities, FailureReason.TIMER_ELAPSED);
@@ -188,7 +196,9 @@ public abstract class GatewayEntity extends Entity implements IEntityAdditionalS
             if (this.isWaveActive()) {
                 if (enemies.isEmpty()) {
                     this.completeWave();
+                    if (this.ended) return;
                     MinecraftForge.EVENT_BUS.post(new GateEvent.WaveEnd(this));
+                    this.clearPassengers();
                     this.currentWaveEntities.clear();
                     this.entityData.set(WAVE_ACTIVE, false);
                     this.entityData.set(TICKS_ACTIVE, 0);
@@ -196,7 +206,17 @@ public abstract class GatewayEntity extends Entity implements IEntityAdditionalS
                 }
             } else {
                 if (this.canStartNextWave()) {
-                    this.startNextWave();
+                    try {
+                        this.startNextWave();
+                    } catch (RuntimeException ex) {
+                        Gateways.LOGGER.error("Could not start wave {} of {}", this.getWave(), this.getUUID(), ex);
+                        this.onFailure(this.currentWaveEntities, FailureReason.SPAWN_FAILED);
+                    }
+                    if (this.ended || this.isRemoved()) return;
+                    if (this.currentWaveEntities.isEmpty()) {
+                        this.onFailure(this.currentWaveEntities, FailureReason.SPAWN_FAILED);
+                        return;
+                    }
                     this.entityData.set(WAVE_ACTIVE, true);
                     this.entityData.set(TICKS_ACTIVE, 0);
                     this.entityData.set(ENEMIES, this.currentWaveEntities.size());
@@ -233,14 +253,26 @@ public abstract class GatewayEntity extends Entity implements IEntityAdditionalS
      * Spawns the next wave of entities. The current wave counter has already been incremented, so {@link #getCurrentWave()} is the wave being spawned.
      */
     protected void startNextWave() {
-        List<LivingEntity> spawned = this.getCurrentWave().spawnWave((ServerLevel) this.level(), this.position(), this);
-        this.currentWaveEntities.addAll(spawned);
+        this.getCurrentWave().spawnWave((ServerLevel) this.level(), this.position(), this);
+    }
+
+    public void trackSpawn(LivingEntity root, List<Entity> group) {
+        this.currentWaveEntities.add(root);
+        for (Entity entity : group) {
+            if (entity != root) this.wavePassengers.add(entity);
+        }
+    }
+
+    private void clearPassengers() {
+        this.wavePassengers.forEach(Entity::discard);
+        this.wavePassengers.clear();
     }
 
     /**
      * Called when the final wave is completed and the portal should close.
      */
     protected void completeGateway() {
+        this.ended = true;
         this.remove(RemovalReason.KILLED);
         this.playSound(GatewayObjects.GATE_END.get(), 16, 1);
 
@@ -249,6 +281,8 @@ public abstract class GatewayEntity extends Entity implements IEntityAdditionalS
     }
 
     public void onGateCreated() {
+        if (this.opened || this.ended || this.isRemoved()) return;
+        this.opened = true;
         this.playSound(GatewayObjects.GATE_START.get(), 1, 1);
         MinecraftForge.EVENT_BUS.post(new GateEvent.Opened(this));
     }
@@ -268,21 +302,63 @@ public abstract class GatewayEntity extends Entity implements IEntityAdditionalS
      * Called when a player fails to complete a wave in time, closing the gateway.
      */
     public void onFailure(Collection<LivingEntity> remaining, FailureReason reason) {
+        if (this.ended || this.isRemoved()) return;
+        this.ended = true;
+        this.entityData.set(WAVE_ACTIVE, false);
         this.failureReason = reason;
-        MinecraftForge.EVENT_BUS.post(new GateEvent.Failed(this));
-        Player player = this.summonerOrClosest();
-        if (player != null) player.sendSystemMessage(reason.getMsg());
-        spawnLightningOn(this, false);
-        remaining.stream().filter(Entity::isAlive).forEach(e -> {
-            if (this.getGateway().rules().removeOnFailure()) {
-                spawnLightningOn(e, true);
-                e.remove(RemovalReason.DISCARDED);
-            } else if (e instanceof Mob mob) {
-                mob.persistenceRequired = false;
+        if (remaining != this.currentWaveEntities) this.currentWaveEntities.addAll(remaining);
+        try {
+            MinecraftForge.EVENT_BUS.post(new GateEvent.Failed(this));
+            Player player = this.summonerOrClosest();
+            player.sendSystemMessage(reason.getMsg());
+            spawnLightningOn(this, false);
+            boolean clear = reason == FailureReason.SPAWN_FAILED || this.getGateway().rules().removeOnFailure();
+            for (LivingEntity e : this.currentWaveEntities) {
+                if (!e.isAlive()) continue;
+                if (clear) {
+                    spawnLightningOn(e, true);
+                    e.discard();
+                } else this.release(e);
             }
-        });
-        this.getGateway().failures().forEach(f -> f.onFailure((ServerLevel) this.level(), this, player, reason));
-        this.remove(RemovalReason.DISCARDED);
+            if (!clear) {
+                this.wavePassengers.forEach(this::release);
+                this.wavePassengers.clear();
+                this.currentWaveEntities.clear();
+            }
+            this.getGateway().failures().forEach(f -> f.onFailure((ServerLevel) this.level(), this, player, reason));
+        } finally {
+            this.clearBattle();
+            this.discard();
+        }
+    }
+
+    private void release(Entity entity) {
+        entity.getPersistentData().remove("gateways.owner");
+        if (entity instanceof Mob mob) mob.persistenceRequired = false;
+    }
+
+    private void clearBattle() {
+        this.clearPassengers();
+        this.currentWaveEntities.stream().filter(Entity::isAlive).forEach(Entity::discard);
+        this.currentWaveEntities.clear();
+        this.undroppedItems.clear();
+    }
+
+    @Override
+    public void onRemovedFromWorld() {
+        super.onRemovedFromWorld();
+        if (!(this.level() instanceof ServerLevel level) || this.gate == null) return;
+        if (this.bossEvent != null) this.bossEvent.removeAllPlayers();
+        if (this.ended) return;
+        this.ended = true;
+        if (this.isRemoved()) this.interruptBattle();
+        else level.getServer().tell(new TickTask(level.getServer().getTickCount(), this::interruptBattle));
+    }
+
+    private void interruptBattle() {
+        this.clearBattle();
+        if (!this.isRemoved()) this.discard();
+        MinecraftForge.EVENT_BUS.post(new GateEvent.Interrupted(this));
     }
 
     protected ServerBossEvent createBossEvent() {
@@ -296,12 +372,10 @@ public abstract class GatewayEntity extends Entity implements IEntityAdditionalS
 
     @Override
     protected void addAdditionalSaveData(CompoundTag tag) {
-        this.remove(RemovalReason.DISCARDED);
     }
 
     @Override
     protected void readAdditionalSaveData(CompoundTag tag) {
-        this.remove(RemovalReason.DISCARDED);
     }
 
     @Override

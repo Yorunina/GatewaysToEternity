@@ -13,10 +13,12 @@ import dev.shadowsoffire.gateways.entity.GatewayEntity.FailureReason;
 import dev.shadowsoffire.gateways.event.GateEvent;
 import dev.shadowsoffire.gateways.net.ParticleMessage;
 import dev.shadowsoffire.placebo.codec.PlaceboCodecs;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MobSpawnType;
@@ -58,8 +60,9 @@ public record Wave(List<WaveEntity> entities, List<WaveModifier> modifiers, List
                 LivingEntity entity = spawnWaveEntity(level, pos, gate, this, toSpawn);
                 if (entity == null) {
                     gate.onFailure(spawned, FailureReason.SPAWN_FAILED);
-                    break;
+                    return List.of();
                 }
+                if (gate.isRemoved()) return List.of();
                 spawned.add(entity);
             }
         }
@@ -95,17 +98,16 @@ public record Wave(List<WaveEntity> entities, List<WaveModifier> modifiers, List
      */
     public static LivingEntity spawnWaveEntity(ServerLevel level, Vec3 pos, GatewayEntity gate, Wave wave, WaveEntity waveEntity) {
         LivingEntity entity = waveEntity.createEntity(level);
-        if (entity == null) return null;
+        if (entity == null || entity instanceof Player || entity.isAddedToWorld() || entity.isRemoved() || entity.level() != level || gate.isRemoved()) return null;
 
         Vec3 spawnPos = gate.getGateway().spawnAlgo().spawn(level, pos, gate, entity);
-        if (spawnPos == null) return null;
+        if (spawnPos == null || !level.isPositionEntityTicking(BlockPos.containing(spawnPos))) return null;
 
-        entity.getPersistentData().putUUID("gateways.owner", gate.getUUID());
         entity.moveTo(spawnPos.x(), spawnPos.y(), spawnPos.z(), level.random.nextFloat() * 360, level.random.nextFloat() * 360);
 
         entity.getPassengersAndSelf().filter(e -> e instanceof LivingEntity).map(LivingEntity.class::cast).forEach(e -> {
             wave.modifiers.forEach(m -> m.apply(e));
-            e.setHealth(entity.getMaxHealth());
+            e.setHealth(e.getMaxHealth());
             e.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 5, 100, true, false));
         });
 
@@ -143,8 +145,15 @@ public record Wave(List<WaveEntity> entities, List<WaveModifier> modifiers, List
             }
         }
 
+        List<Entity> group = entity.getSelfAndPassengers().toList();
+        if (gate.isRemoved() || group.stream().anyMatch(e -> e instanceof Player || e.isAddedToWorld() || e.isRemoved())) return null;
+        group.forEach(e -> e.getPersistentData().putUUID("gateways.owner", gate.getUUID()));
+        gate.trackSpawn(entity, group);
+        if (!level.tryAddFreshEntityWithPassengers(entity) || group.stream().anyMatch(e -> level.getEntity(e.getUUID()) != e) || gate.isRemoved()) {
+            group.forEach(Entity::discard);
+            return null;
+        }
         MinecraftForge.EVENT_BUS.post(new GateEvent.WaveEntitySpawned(gate, entity));
-        level.addFreshEntityWithPassengers(entity);
         level.playSound(null, gate.getX(), gate.getY(), gate.getZ(), GatewayObjects.GATE_WARP.get(), SoundSource.HOSTILE, 0.5F, 1);
         gate.spawnParticle(entity.getX(), entity.getY(), entity.getZ(), ParticleMessage.Type.SPAWNED);
         return entity;

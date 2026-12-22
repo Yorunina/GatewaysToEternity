@@ -52,20 +52,26 @@ public class EndlessGatewayEntity extends GatewayEntity {
     @Override
     protected void startNextWave() {
         super.startNextWave();
+        if (this.isRemoved()) return;
         this.entityData.set(MAX_WAVE_TIME, this.getCurrentWave().maxWaveTime());
         this.entityData.set(SETUP_TIME, this.getCurrentWave().setupTime());
 
         // First pass, spawn additional wave entities.
-        executeModifiers(m -> m.entities().forEach(waveEntity -> {
-            for (int i = 0; i < waveEntity.getCount(); i++) {
-                LivingEntity entity = Wave.spawnWaveEntity((ServerLevel) this.level(), this.position(), this, getCurrentWave(), waveEntity);
-                if (entity == null) {
-                    this.onFailure(this.currentWaveEntities, FailureReason.SPAWN_FAILED);
-                    break;
+        for (EndlessModifier modifier : this.getGateway().modifiers()) {
+            int applications = modifier.appMode().getApplicationCount(this.getWave() + 1);
+            for (int n = 0; n < applications; n++) {
+                for (WaveEntity entry : modifier.entities()) {
+                    for (int i = 0; i < entry.getCount(); i++) {
+                        LivingEntity entity = Wave.spawnWaveEntity((ServerLevel) this.level(), this.position(), this, getCurrentWave(), entry);
+                        if (this.isRemoved()) return;
+                        if (entity == null) {
+                            this.onFailure(this.currentWaveEntities, FailureReason.SPAWN_FAILED);
+                            return;
+                        }
+                    }
                 }
-                else this.currentWaveEntities.add(entity);
             }
-        }));
+        }
 
         // Second pass, apply wave modifiers to all entities.
         int applied = executeModifiers(m -> {

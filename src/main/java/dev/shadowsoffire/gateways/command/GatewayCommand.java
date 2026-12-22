@@ -5,7 +5,7 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
 
-import dev.shadowsoffire.gateways.entity.GatewayEntity;
+import dev.shadowsoffire.gateways.gate.GatewayManager;
 import dev.shadowsoffire.gateways.gate.Gateway;
 import dev.shadowsoffire.gateways.gate.GatewayRegistry;
 import dev.shadowsoffire.placebo.reload.DynamicHolder;
@@ -44,16 +44,18 @@ public class GatewayCommand {
                 c.getSource().sendFailure(Component.literal("Unknown Gateway"));
                 return -1;
             }
-            GatewayEntity entity = gate.get().createEntity(c.getSource().getLevel(), summoner);
-            entity.moveTo(pos);
-            c.getSource().getLevel().addFreshEntity(entity);
-            entity.onGateCreated();
+            String result = GatewayManager.tryOpen(c.getSource().getLevel(), summoner, gate.get(), pos.x(), pos.y(), pos.z());
+            if (!result.equals("SUCCESS")) {
+                c.getSource().sendFailure(Component.literal("Gateway: " + result));
+                return -1;
+            }
         }
         catch (Exception ex) {
             c.getSource().sendFailure(Component.literal("Exception thrown - see log"));
             ex.printStackTrace();
+            return -1;
         }
-        return 0;
+        return 1;
     }
 
 }

@@ -42,7 +42,7 @@ public class NormalGatewayEntity extends GatewayEntity {
 
     @Override
     protected boolean canStartNextWave() {
-        return super.canStartNextWave() && !this.isLastWave();
+        return !this.isLastWave() && super.canStartNextWave();
     }
 
     @Override

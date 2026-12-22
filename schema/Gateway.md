@@ -63,3 +63,20 @@ The Gateway will continue running until a wave fails, at which point it will clo
 ```
 
 Note that it is almost guaranteed that an Endless Gateway fails at some point (unless it is kept open until the end of time), so failures should be added cautiously since users may not always avoid them.
+
+## Opening a dynamic gateway from a server script
+
+Use the existing `GatewayNormal` or `GatewayEndless` definition, not a spawned entity:
+
+```js
+function openTrial(player, gateway, pos) {
+    return GatewayManager.tryOpen(player.level, player, gateway,
+        pos.x + 0.5, pos.y, pos.z + 0.5, 'ribcage:example', 1200)
+}
+```
+
+The final two arguments are optional. A stable, nonempty key prevents a second active instance for that player and key; cooldown is measured in game ticks from successful opening. Omit both for placement checks only. In kill triggers, skip `GatewayManager.isGatewayMob(event.entity)` to avoid recursive trials. Do not call `spawn()` or `onGateCreated()` again.
+
+Only `SUCCESS` means the gate was added. Commit costs then. Handle `AREA_OCCUPIED`, `ALREADY_ACTIVE`, `COOLDOWN`, `NO_SPACE`, `NO_VALID_SPAWN`, `SPAWN_FAILED`, `INVALID_LEVEL`, `INVALID_PLAYER`, `INVALID_GATE`, `INVALID_WAVE` or `INVALID_KEY` as rejection. Placement checks cannot guarantee every future spawn. Award completion progress in a gateway reward, not while constructing it or in a wave reward.
+
+Saving keeps the current fight alive. Gates are temporary: unload, external removal or shutdown interrupts the fight (`GateEvent.Interrupted`) without granting victory or applying failure penalties. It does not resume on restart. A failed wave spawn instead triggers `GateEvent.Failed` and clears the partial wave.

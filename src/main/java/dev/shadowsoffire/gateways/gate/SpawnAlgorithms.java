@@ -67,17 +67,19 @@ public class SpawnAlgorithms {
             double z = pos.z() + (level.random.nextDouble() - level.random.nextDouble()) * spawnRange + 0.5D;
 
             // Find the floor
-            while (level.getBlockState(BlockPos.containing(x, y - 1, z)).isAir() && y > level.getMinBuildHeight()) {
+            if (!level.hasChunkAt(BlockPos.containing(x, y, z))) continue;
+            while (y > level.getMinBuildHeight() && level.getBlockState(BlockPos.containing(x, y - 1, z)).isAir()) {
                 y--;
             }
 
             // Move up until we actually fit, to account for uneven floors with open space above them.
-            while (!noBlockCollision(level, getAABB(toSpawn, x, y, z))) {
+            if (y <= level.getMinBuildHeight()) continue;
+            while (y < level.getMaxBuildHeight() && !noBlockCollision(level, getAABB(toSpawn, x, y, z))) {
                 y++;
             }
 
             // Skip spots that are outside the range
-            if (gate.distanceToSqr(x, y, z) > gate.getGateway().getLeashRangeSq()) continue;
+            if (y + toSpawn.getBbHeight() > level.getMaxBuildHeight() || gate.distanceToSqr(x, y, z) > gate.getGateway().getLeashRangeSq()) continue;
 
             if (noBlockCollision(level, getAABB(toSpawn, x, y, z))) return new Vec3(x, y, z);
         }
@@ -103,17 +105,19 @@ public class SpawnAlgorithms {
             double z = pos.z() + scaleFactor * (level.random.nextDouble() - level.random.nextDouble()) * spawnRange + 0.5D;
 
             // Find the floor
-            while (level.getBlockState(BlockPos.containing(x, y - 1, z)).isAir() && y > level.getMinBuildHeight()) {
+            if (!level.hasChunkAt(BlockPos.containing(x, y, z))) continue;
+            while (y > level.getMinBuildHeight() && level.getBlockState(BlockPos.containing(x, y - 1, z)).isAir()) {
                 y--;
             }
 
             // Move up until we actually fit, to account for uneven floors with open space above them.
-            while (!noBlockCollision(level, getAABB(toSpawn, x, y, z))) {
+            if (y <= level.getMinBuildHeight()) continue;
+            while (y < level.getMaxBuildHeight() && !noBlockCollision(level, getAABB(toSpawn, x, y, z))) {
                 y++;
             }
 
             // Skip spots that are outside the range
-            if (gate.distanceToSqr(x, y, z) > gate.getGateway().getLeashRangeSq()) continue;
+            if (y + toSpawn.getBbHeight() > level.getMaxBuildHeight() || gate.distanceToSqr(x, y, z) > gate.getGateway().getLeashRangeSq()) continue;
 
             if (noBlockCollision(level, getAABB(toSpawn, x, y, z))) return new Vec3(x, y, z);
         }

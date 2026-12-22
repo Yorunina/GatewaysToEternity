@@ -1,15 +1,19 @@
 package dev.shadowsoffire.gateways;
 
+import java.util.ArrayList;
+
 import dev.shadowsoffire.gateways.command.GatewayCommand;
 import dev.shadowsoffire.gateways.entity.GatewayEntity;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraftforge.common.util.FakePlayer;
 import net.minecraftforge.event.RegisterCommandsEvent;
+import net.minecraftforge.event.entity.EntityJoinLevelEvent;
 import net.minecraftforge.event.entity.EntityTeleportEvent;
 import net.minecraftforge.event.entity.living.LivingConversionEvent;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
 import net.minecraftforge.event.entity.living.MobSpawnEvent.AllowDespawn;
+import net.minecraftforge.event.server.ServerStoppingEvent;
 import net.minecraftforge.eventbus.api.Event.Result;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -19,6 +23,24 @@ public class GatewayEvents {
     @SubscribeEvent
     public void commands(RegisterCommandsEvent e) {
         GatewayCommand.register(e.getDispatcher());
+    }
+
+    @SubscribeEvent
+    public void loaded(EntityJoinLevelEvent event) {
+        Entity entity = event.getEntity();
+        if (event.getLevel().isClientSide || !event.loadedFromDisk() || entity instanceof Player) return;
+        if (entity instanceof GatewayEntity || entity.getPersistentData().hasUUID("gateways.owner")) event.setCanceled(true);
+    }
+
+    @SubscribeEvent
+    public void stopping(ServerStoppingEvent event) {
+        for (var level : event.getServer().getAllLevels()) {
+            var gates = new ArrayList<GatewayEntity>();
+            for (Entity entity : level.getAllEntities()) {
+                if (entity instanceof GatewayEntity gate) gates.add(gate);
+            }
+            gates.forEach(Entity::discard);
+        }
     }
 
     @SubscribeEvent

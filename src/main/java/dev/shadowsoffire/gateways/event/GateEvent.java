@@ -26,6 +26,12 @@ public abstract class GateEvent extends EntityEvent {
 
     }
 
+    public static class Interrupted extends GateEvent {
+        public Interrupted(GatewayEntity entity) {
+            super(entity);
+        }
+    }
+
     /**
      * GateEvent$Completed is fired when a Gateway is successfully completed.
      */

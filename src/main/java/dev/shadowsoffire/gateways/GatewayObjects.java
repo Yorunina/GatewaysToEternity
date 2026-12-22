@@ -28,6 +28,7 @@ public class GatewayObjects {
 
     public static final RegistryObject<EntityType<NormalGatewayEntity>> NORMAL_GATEWAY = R.entity("normal_gateway", () -> EntityType.Builder
         .<NormalGatewayEntity>of(NormalGatewayEntity::new, MobCategory.MISC)
+        .noSave()
         .setTrackingRange(5)
         .setUpdateInterval(20)
         .sized(2F, 3F)
@@ -40,6 +41,7 @@ public class GatewayObjects {
 
     public static final RegistryObject<EntityType<EndlessGatewayEntity>> ENDLESS_GATEWAY = R.entity("endless_gateway", () -> EntityType.Builder
         .<EndlessGatewayEntity>of(EndlessGatewayEntity::new, MobCategory.MISC)
+        .noSave()
         .setTrackingRange(5)
         .setUpdateInterval(20)
         .sized(2F, 3F)

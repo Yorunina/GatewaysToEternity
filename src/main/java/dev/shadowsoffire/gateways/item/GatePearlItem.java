@@ -5,7 +5,7 @@ import java.util.List;
 
 import org.jetbrains.annotations.Nullable;
 
-import dev.shadowsoffire.gateways.entity.GatewayEntity;
+import dev.shadowsoffire.gateways.gate.GatewayManager;
 import dev.shadowsoffire.gateways.gate.Gateway;
 import dev.shadowsoffire.gateways.gate.GatewayRegistry;
 import dev.shadowsoffire.placebo.reload.DynamicHolder;
@@ -43,27 +43,17 @@ public class GatePearlItem extends Item implements ITabFiller {
         if (!gate.isBound()) return InteractionResult.FAIL;
         if (world.isClientSide) return InteractionResult.SUCCESS;
 
-        GatewayEntity entity = gate.get().createEntity(world, ctx.getPlayer());
         BlockState state = world.getBlockState(pos);
         VoxelShape shape = state.getCollisionShape(world, pos);
-        entity.setPos(pos.getX() + 0.5, pos.getY() + (shape.isEmpty() ? 0 : shape.max(Axis.Y)), pos.getZ() + 0.5);
-
-        double spacing = Math.max(0, gate.get().rules().spacing());
-        if (!world.getEntitiesOfClass(GatewayEntity.class, entity.getBoundingBox().inflate(spacing)).isEmpty()) return InteractionResult.FAIL;
-
-        int y = 0;
-        while (y++ < 4) {
-            if (!world.noCollision(entity)) {
-                entity.setPos(entity.getX(), entity.getY() + 1, entity.getZ());
-            }
-            else break;
+        double baseY = pos.getY() + (shape.isEmpty() ? 0 : shape.max(Axis.Y));
+        String result = "NO_SPACE";
+        for (int i = 0; i <= 4 && result.equals("NO_SPACE"); i++) {
+            result = GatewayManager.tryOpen(world, ctx.getPlayer(), gate.get(), pos.getX() + 0.5, baseY + i, pos.getZ() + 0.5);
         }
-        if (!world.noCollision(entity)) {
-            ctx.getPlayer().sendSystemMessage(Component.translatable("error.gateways.no_space").withStyle(ChatFormatting.RED));
+        if (!result.equals("SUCCESS")) {
+            if (ctx.getPlayer() != null) ctx.getPlayer().sendSystemMessage(Component.translatable("error.gateways.no_space").withStyle(ChatFormatting.RED));
             return InteractionResult.FAIL;
         }
-        world.addFreshEntity(entity);
-        entity.onGateCreated();
         if (!ctx.getPlayer().isCreative()) stack.shrink(1);
         return InteractionResult.CONSUME;
     }
